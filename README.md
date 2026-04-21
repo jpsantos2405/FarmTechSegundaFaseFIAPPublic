@@ -41,10 +41,13 @@ A irrigação é ativada apenas quando todas as condições abaixo são atendida
 - 💧 Umidade do solo < 50%  
 - ⚗️ pH entre 5 e 7  
 - 🌿 Presença de N, P e K (botões pressionados)  
+- 🌧️ Ausência de previsão de chuva
 
 A faixa de umidade foi definida considerando que valores abaixo de 50% indicam início de estresse hídrico na cultura da soja. Dessa forma, a irrigação ocorre apenas quando necessário, evitando desperdício de água.
 
 A faixa de pH entre 5 e 7 foi adotada por representar condições ideais para absorção de nutrientes pela planta, garantindo maior eficiência no cultivo.
+
+A previsão de chuva foi adotada para otimizar o uso de recursos hídricos, evitando irrigação desnecessária.
 
 Caso qualquer condição não seja satisfeita, a irrigação permanece desligada.
 
@@ -62,7 +65,13 @@ O ESP32 coleta:
 
 ---
 
-### 2. Ajuste do pH (Simulação)
+### 2. Consulta na api em Python
+
+Verifica se a previsão de chuva, para simular digita 1 no terminal se tem e digita 0 se não tem, por padrão vem como sem chuva.
+
+---
+
+### 3. Ajuste do pH (Simulação)
 
 Os nutrientes influenciam o pH de forma simplificada:
 
@@ -74,7 +83,7 @@ Os nutrientes influenciam o pH de forma simplificada:
 
 ---
 
-### 3. Tomada de Decisão
+### 4. Tomada de Decisão
 
 O sistema avalia as condições e:
 
@@ -83,9 +92,17 @@ O sistema avalia as condições e:
 
 ---
 
+### 5. Análise em R
+
+Os dados coletados pelo ESP32 são exibidos no terminal em formato JSON, permitindo sua exportação manual para análise em R.
+
+Essa estratégia foi adotada devido à ausência de integração direta entre o ambiente de simulação e ferramentas externas.
+
+---
+
 ## ⚙️ Componentes Utilizados
 
-| Componente    | Função                     |
+| Componente   | Função                    |
 |--------------|---------------------------|
 | ESP32        | Controle principal        |
 | DHT22        | Umidade do solo (simulada)|
@@ -98,7 +115,7 @@ O sistema avalia as condições e:
 
 ## 🔌 Mapeamento de Pinos
 
-| Componente      | GPIO |
+| Componente     | GPIO |
 |----------------|------|
 | DHT22          | 23   |
 | LDR (analógico)| 34   |
@@ -132,6 +149,26 @@ O sistema avalia as condições e:
 
 ---
 
+### 🌧️ Previsão de precipitação
+
+Devido às limitações do ambiente de simulação (Wokwi), não há integração direta com APIs externas. 
+
+Por isso, a variável de previsão de precipitação é simulada via entrada manual no terminal:
+- 1 → Há previsão de chuva
+- 0 → Não há previsão de chuva
+
+Essa abordagem permite representar a lógica do sistema mesmo sem conexão externa.
+
+---
+
+### 📊 Análise em R
+
+Os dados são exibidos no terminal em formato JSON e podem ser copiados para um ambiente externo de análise em R.
+
+Essa abordagem foi adotada devido à ausência de integração direta entre o Wokwi e ferramentas de análise de dados.
+
+---
+
 ## 🧠 Modelagem do Sistema
 
 Como o ambiente é simulado, foram feitas adaptações:
@@ -157,10 +194,14 @@ A estrutura do projeto no GitHub está organizada da seguinte forma:
 ```text
 FarmTechSegundaFaseFIAP/
 ├── src/
-│   └── main.cpp           # Código principal do ESP32
+│   ├── Analise.R          # Código para analisar os dados
+│   ├── main.cpp           # Código principal do ESP32
+│   └── previsao.py        # Código para api metereológica
 ├── Image/
 │   └── circuito.png       # Imagem do circuito no Wokwi
-└── diagram.json       # Script do circuito (Wokwi)
+├── diagram.json           # Script do circuito (Wokwi)
+├── linkVideo.txt          # Link do vídeo
+├── plataformio.ini        # Arquivo de configurações
 └── README.md              # Documentação do projeto
 ```
 
@@ -171,10 +212,16 @@ FarmTechSegundaFaseFIAP/
 
 O código principal está localizado em:
 
-C++/main.cpp
+src/main.cpp
 
 
 Este arquivo contém toda a lógica de leitura dos sensores, processamento dos dados e controle da irrigação.
+
+---
+
+## 🎬 Vídeo
+
+[▶️ Assista ao vídeo do projeto](https://youtu.be/7VU9ixC-Fq0)
 
 ---
 

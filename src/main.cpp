@@ -1,12 +1,12 @@
 #include <DHT.h>
+#include <ArduinoJson.h>
 
-//teste
 #define DHTPIN 23
 #define DHTTYPE DHT22
 
 DHT dht(DHTPIN, DHTTYPE);
 
-// Botões (NPK)
+// Botões
 #define BTN_N 25
 #define BTN_P 26
 #define BTN_K 27
@@ -17,32 +17,53 @@ DHT dht(DHTPIN, DHTTYPE);
 // Relé
 #define RELE 21
 
-//  Controle de previsão de chuva (via Serial)
 bool vaiChover = false;
-String inputString = "";
 
-// ler dados do Serial 
-void lerSerial() {
-  while (Serial.available()) {
-    char c = Serial.read();
+// 🧠 HISTÓRICO (máx 10)
+#define MAX_LEITURAS 10
 
-    if (c == '\n') {
-      inputString.trim();
+struct Leitura {
+  float umidade;
+  float ph;
+  bool N;
+  bool P;
+  bool K;
+};
 
-      if (inputString == "RAIN=1") {
-        vaiChover = true;
-        Serial.println("Previsão: CHUVA 🌧️");
-      } 
-      else if (inputString == "RAIN=0") {
-        vaiChover = false;
-        Serial.println("Previsão: SEM CHUVA ☀️");
-      }
+Leitura historico[MAX_LEITURAS];
+int totalLeituras = 0;
 
-      inputString = "";
-    } else {
-      inputString += c;
+void adicionarLeitura(float umidade, float ph, bool N, bool P, bool K) {
+
+  // Se já tiver 20 → desloca tudo (remove o mais antigo)
+  if (totalLeituras >= MAX_LEITURAS) {
+    for (int i = 1; i < MAX_LEITURAS; i++) {
+      historico[i - 1] = historico[i];
     }
+    totalLeituras = MAX_LEITURAS - 1;
   }
+
+  // Adiciona nova leitura no final
+  historico[totalLeituras] = {umidade, ph, N, P, K};
+  totalLeituras++;
+}
+
+void enviarJSON() {
+  JsonDocument doc;
+  JsonArray arr = doc.to<JsonArray>();
+
+  for (int i = 0; i < totalLeituras; i++) {
+    JsonObject obj = arr.createNestedObject();
+    obj["umidade"] = historico[i].umidade;
+    obj["ph"] = historico[i].ph;
+    obj["N"] = historico[i].N;
+    obj["P"] = historico[i].P;
+    obj["K"] = historico[i].K;
+  }
+
+  Serial.print("JSON:");
+  serializeJson(doc, Serial);
+  Serial.println();
 }
 
 void setup() {
@@ -59,60 +80,44 @@ void setup() {
 }
 
 void loop() {
-  // (simulando previsão do tempo)
-  lerSerial();
 
-  // 🌡️ Umidade (DHT22)
+  // 📡 RECEBE DADO DO PYTHON
+  if (Serial.available()) {
+    String msg = Serial.readStringUntil('\n');
+    msg.trim();
+
+    if (msg == "1") vaiChover = true;
+    if (msg == "0") vaiChover = false;
+  }
+
+  // 🌡️ sensores
   float umidade = dht.readHumidity();
-
-  // 🌞 "pH" (LDR)
   int valorLDR = analogRead(LDR_AO);
 
-  // Converter para escala tipo pH (0–14)
   float ph = map(valorLDR, 0, 4095, 0, 14);
 
-  // 🔘 Botões (invertido por causa do pull-up)
   bool N = digitalRead(BTN_N) == LOW;
   bool P = digitalRead(BTN_P) == LOW;
   bool K = digitalRead(BTN_K) == LOW;
 
-  // Influência dos nutrientes no pH
   if (N) ph += 0.5;
   if (P) ph += 0.3;
   if (K) ph += 0.2;
 
-  // 📊 Debug
+  // 🧠 salva leitura
+  adicionarLeitura(umidade, ph, N, P, K);
+
+  // 📊 debug
   Serial.println("-----");
   Serial.print("Umidade: "); Serial.println(umidade);
   Serial.print("pH: "); Serial.println(ph);
   Serial.print("N: "); Serial.println(N);
   Serial.print("P: "); Serial.println(P);
   Serial.print("K: "); Serial.println(K);
-  Serial.print("Vai chover: "); Serial.println(vaiChover);
+  Serial.print("Vai chover: "); Serial.println(vaiChover ? "SIM" : "NAO");
 
-  // 🧠 Sistema de decisão por score
-  int score = 0;
-
-  // Umidade baixa → precisa irrigar
-  if (umidade < 50) score += 2;
-  if (umidade < 40) score += 2;
-
-  // pH ideal
-  if (ph > 5 && ph < 7) score += 2;
-
-  // Nutrientes
-  if (N) score += 1;
-  if (P) score += 1;
-  if (K) score += 1;
-
-  // Penalização se vai chover
-  if (vaiChover) score -= 5;
-
-  Serial.print("Score: ");
-  Serial.println(score);
-
-  // 🚿 Decisão final
-  if (score >= 4) {
+  // 🚿 lógica
+  if (umidade < 50 && ph > 5 && ph < 7 && N && P && K && !vaiChover) {
     digitalWrite(RELE, HIGH);
     Serial.println("IRRIGANDO 💧");
   } else {
@@ -120,5 +125,9 @@ void loop() {
     Serial.println("PARADO ❌");
   }
 
-  delay(2000);
+  // 🧾 imprime JSON
+  Serial.println("\n📦 HISTÓRICO JSON:");
+  enviarJSON();
+
+  delay(3000);
 }
